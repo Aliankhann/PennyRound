@@ -1,9 +1,12 @@
-# This file should ensure the existence of records required to run the application in every environment (production,
-# development, test). The code here should be idempotent so that it can be executed at any point in every environment.
-# The data can then be loaded with the bin/rails db:seed command (or created alongside the database with db:setup).
-#
-# Example:
-#
-#   ["Action", "Comedy", "Drama", "Horror"].each do |genre_name|
-#     MovieGenre.find_or_create_by!(name: genre_name)
-#   end
+# Safe to run repeatedly (every deploy runs it). See app/services/demo/seed.rb.
+# Env: DEMO_EMAIL, DEMO_PASSWORD (required in production to create the demo account),
+# SEED_DATE (YYYY-MM-DD, defaults to today).
+result = Demo::Seed.call
+
+case result.status
+when :created then puts "Seeds: created demo account #{result.user.email_address}."
+when :existing then puts "Seeds: demo account already seeded, nothing changed."
+when :skipped
+  puts(result.user ? "Seeds: demo email belongs to an account this seed did not create; left untouched." :
+                     "Seeds: DEMO_PASSWORD not set; no demo account created (price data is present).")
+end

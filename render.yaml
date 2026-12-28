@@ -1,0 +1,42 @@
+# Render Blueprint. See docs/DEPLOY.md.
+# One web service and one Postgres. Solid Queue runs inside Puma, so no worker service.
+databases:
+  - name: pennyround-db
+    plan: free
+    region: ohio
+    postgresMajorVersion: "16"
+    databaseName: pennyround
+    user: pennyround
+    ipAllowList: [] # no external connections; the web service uses the private network
+
+services:
+  - type: web
+    name: pennyround
+    runtime: ruby
+    plan: free
+    region: ohio
+    buildCommand: bin/render-build.sh
+    startCommand: bin/rails server
+    healthCheckPath: /up
+    autoDeployTrigger: checksPass # deploy only when GitHub CI is green
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: pennyround-db
+          property: connectionString
+      - key: RAILS_MASTER_KEY
+        sync: false
+      - key: DEMO_PASSWORD
+        sync: false
+      - key: DEMO_EMAIL
+        value: demo@pennyround.example
+      - key: RAILS_ENV
+        value: production
+      - key: BUNDLE_WITHOUT
+        value: development:test
+      - key: SOLID_QUEUE_IN_PUMA
+        value: "true"
+      - key: WEB_CONCURRENCY
+        value: "0" # single Puma process, to save memory
+      - key: SOLID_QUEUE_SUPERVISOR_MODE
+        value: async # queue threads inside Puma; forked mode does not fit in 512 MB comfortably
