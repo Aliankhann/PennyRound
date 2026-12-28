@@ -1,0 +1,14 @@
+<%# The marker tells the poll controller to keep reloading the surrounding frame. %>
+<section class="card" aria-labelledby="pending_heading">
+  <div class="flex flex-wrap items-baseline justify-between gap-2">
+    <h2 id="pending_heading">Pending round-ups</h2>
+    <p class="tabular-nums" id="pending_balance"><strong><%= money(@pending_cents) %></strong> of <%= money(@threshold_cents) %></p>
+  </div>
+  <progress class="jar mt-3" max="<%= @threshold_cents %>" value="<%= [ @pending_cents, @threshold_cents ].min %>" aria-labelledby="pending_heading pending_balance"></progress>
+
+  <% if @sweep_eligible %>
+    <p role="status" class="mt-3 font-semibold text-leaf-dark" data-poll-target="marker">Sweep processing… this updates by itself.</p>
+  <% else %>
+    <p class="mt-3 text-sm text-muted">Invested automatically once the balance reaches <%= money(@threshold_cents) %>.</p>
+  <% end %>
+</section>

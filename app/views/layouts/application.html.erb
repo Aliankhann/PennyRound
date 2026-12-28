@@ -1,18 +1,14 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
   <head>
-    <title><%= content_for(:title) || "Penny Round" %></title>
+    <title><%= [ content_for(:title), "PennyRound" ].compact_blank.join(" · ") %></title>
     <meta name="viewport" content="width=device-width,initial-scale=1">
-    <meta name="apple-mobile-web-app-capable" content="yes">
-    <meta name="application-name" content="Penny Round">
-    <meta name="mobile-web-app-capable" content="yes">
+    <%# Balances change in the background, so never restore a cached snapshot. %>
+    <meta name="turbo-cache-control" content="no-cache">
     <%= csrf_meta_tags %>
     <%= csp_meta_tag %>
 
     <%= yield :head %>
-
-    <%# Enable PWA manifest for installable apps (make sure to enable in config/routes.rb too!) %>
-    <%#= tag.link rel: "manifest", href: pwa_manifest_path(format: :json) %>
 
     <link rel="icon" href="/icon.png" type="image/png">
     <link rel="icon" href="/icon.svg" type="image/svg+xml">
@@ -23,9 +19,37 @@
     <%= javascript_importmap_tags %>
   </head>
 
-  <body>
-    <main class="container mx-auto mt-28 px-5 flex">
+  <body class="flex min-h-screen flex-col">
+    <a href="#main" class="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-10 focus:rounded-lg focus:bg-card focus:p-3">Skip to content</a>
+
+    <header class="border-b border-line bg-card">
+      <div class="mx-auto flex max-w-4xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
+        <%= link_to "PennyRound", root_path, class: "font-display text-xl font-semibold" %>
+        <span class="badge badge-pending">Simulated data</span>
+        <% if authenticated? %>
+          <nav aria-label="Main" class="flex w-full justify-between sm:ml-auto sm:w-auto sm:justify-start sm:gap-1">
+            <%= nav_link "Dashboard", root_path %>
+            <%= nav_link "Activity", transactions_path %>
+            <%= nav_link "Portfolio", portfolio_path %>
+            <%= nav_link "Settings", settings_path %>
+          </nav>
+        <% end %>
+      </div>
+    </header>
+
+    <main id="main" class="mx-auto w-full max-w-4xl flex-1 px-4 py-6">
+      <% if flash[:alert] %>
+        <p role="alert" id="alert" class="mb-4 rounded-lg border border-loss/30 bg-red-50 px-4 py-3 font-medium text-loss"><%= flash[:alert] %></p>
+      <% end %>
+      <% if flash[:notice] %>
+        <p role="status" id="notice" class="mb-4 rounded-lg border border-leaf/30 bg-mint px-4 py-3 font-medium text-leaf-dark"><%= flash[:notice] %></p>
+      <% end %>
+
       <%= yield %>
     </main>
+
+    <footer class="mx-auto w-full max-w-4xl px-4 py-6 text-sm text-muted">
+      PennyRound is a simulator. Purchases, prices and investments are fictional, no money moves, and nothing here is financial advice.
+    </footer>
   </body>
 </html>
