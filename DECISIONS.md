@@ -27,6 +27,11 @@ each choice below. Don't claim to have hand-written what you didn't.
 | 13 | A replayed request (same `external_id`) returns the original and re-enqueues the sweep | Agent | Retries are safe and recover a lost enqueue | Some duplicate, harmless jobs |
 | 14 | Reconciler runs every 5 minutes and does not de-duplicate | Agent | The sweep re-checks under the lock, so duplicates do nothing | Extra queue traffic |
 | 15 | Valuation reads the holding; history is rebuilt from sweeps | Agent | Current value is cheap; each past date only sees what existed then | History does one price query per day (about 30 for the chart) |
+| 16 | Deploy on Render: one web service + one Postgres, Solid Queue inside Puma | Spec + Agent | Cheapest setup that still runs jobs | Web and jobs share one process and fail together |
+| 17 | Solid Queue in `async` (threaded) mode in production | Agent | Measured about 115-130 MB vs about 240-250 MB PSS forked; the free instance has 512 MB | Less isolation than the recommended fork mode |
+| 18 | Migrations and seeding run in the build script | Agent | Render free has no pre-deploy command or shell | A build can change the database before the new code is live |
+| 19 | Demo seed writes models directly in one transaction, then reconciles | Spec + Agent | Past timestamps and no background jobs racing history; rerun changes nothing | Seed does not exercise the services |
+| 20 | Removed the Dockerfile and Thruster | Agent | Render's Ruby runtime uses neither | Regenerate if moving to Fly.io |
 
 ## Issues we actually hit
 
@@ -42,7 +47,10 @@ each choice below. Don't claim to have hand-written what you didn't.
    without the lock. Fix: assert what the refund observed, not only the end state.
 5. **The same test timed out even though the lock worked.** Active Record's query cache kept
    returning the first answer while polling `pg_stat_activity`. Fix: wrap the poll in `uncached`.
-6. **Toolchain (environment, not the app).** The build machine had Ruby 3.3 and could not reach the
+6. **Job threads outgrew the database pool.** Booting production warned that the pool (3) was
+   smaller than Solid Queue needs (5), because `RAILS_MAX_THREADS` also sized the pool.
+   Fix: a separate `DB_POOL` setting.
+7. **Toolchain (environment, not the app).** The build machine had Ruby 3.3 and could not reach the
    official Ruby download host; 3.4 came from conda-forge, which then needed its own C compiler to
    build native gems. Not worth telling in an interview.
 
@@ -64,3 +72,7 @@ A second run finds nothing pending.
 **What would you change with more time?**
 Real double-entry ledger with audit history, partial refunds, bulk price lookup for the chart,
 a separate worker service, password reset.
+
+**Why are the demo's shares 4.000000000008 and not 4?**
+Each $5 sweep at $30 buys 0.1666... shares, rounded half-up at 12 places; 24 of those add a tiny
+surplus. The value still rounds to exactly $129.60. It is the rounding policy, visible.
