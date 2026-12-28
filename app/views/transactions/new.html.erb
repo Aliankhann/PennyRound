@@ -1,0 +1,31 @@
+<% content_for :title, "Add purchase" %>
+<div class="mx-auto max-w-md">
+  <h1>Add a simulated purchase</h1>
+  <p class="mt-2 text-muted">No card is charged. The spare change to the next dollar is queued to invest.</p>
+
+  <div class="mt-4"><%= render "shared/errors", errors: @errors %></div>
+
+  <%= form_with scope: :transaction, url: transactions_path, class: "card space-y-4",
+        data: { controller: "preview", preview_multiplier_value: @multiplier } do |form| %>
+    <%= form.hidden_field :external_id, value: @external_id %>
+    <div>
+      <%= form.label :merchant, class: "label" %>
+      <%= form.text_field :merchant, value: @form[:merchant], required: true, maxlength: 100, autocomplete: "off", class: "input" %>
+    </div>
+    <div>
+      <%= form.label :amount, "Amount (CAD)", class: "label" %>
+      <%= form.text_field :amount, value: @form[:amount], required: true, inputmode: "decimal", autocomplete: "off",
+            pattern: "\\s*(\\d+(\\.\\d{1,2})?|\\.\\d{1,2})\\s*", title: "A positive amount with up to two decimals, such as 4.35",
+            placeholder: "4.35", class: "input", data: { preview_target: "amount", action: "input->preview#update" } %>
+      <p class="mt-1 text-sm text-muted" aria-live="polite" data-preview-target="output">Round-ups use your <%= @multiplier %>x multiplier.</p>
+    </div>
+    <div>
+      <%= form.label :category, class: "label" %>
+      <%= form.select :category, Transaction::CATEGORIES.map { |c| [ c.humanize, c ] }, { selected: @form[:category] }, class: "input" %>
+    </div>
+    <div class="flex flex-wrap items-center gap-3">
+      <%= form.submit "Add purchase", class: "btn", data: { turbo_submits_with: "Adding…" } %>
+      <%= link_to "Cancel", root_path, class: "link" %>
+    </div>
+  <% end %>
+</div>

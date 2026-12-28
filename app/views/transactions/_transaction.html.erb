@@ -1,0 +1,25 @@
+<% label, badge = transaction_status(transaction) %>
+<li id="<%= dom_id(transaction) %>" class="py-3">
+  <div class="flex items-start justify-between gap-3">
+    <div class="min-w-0">
+      <p class="font-semibold break-words"><%= "Refund: " if transaction.refund? %><%= transaction.merchant %></p>
+      <p class="text-sm text-muted">
+        <time datetime="<%= transaction.occurred_at.iso8601 %>"><%= transaction.occurred_at.strftime("%b %-d, %Y") %></time>
+        · <%= transaction.category.humanize %> · <%= transaction.kind.humanize %>
+      </p>
+      <p class="mt-1"><span class="badge <%= badge %>"><%= label %></span></p>
+    </div>
+    <div class="shrink-0 text-right tabular-nums">
+      <p class="font-semibold"><span class="sr-only">Amount </span><%= money(transaction.amount_cents) %></p>
+      <p class="text-sm text-muted">
+        Round-up <%= money(transaction.roundup&.amount_cents.to_i, signed: true) %><%= " (#{transaction.roundup.multiplier}x)" if transaction.roundup && transaction.roundup.multiplier > 1 %>
+      </p>
+      <% if actions && transaction.refundable? %>
+        <%= button_to "Refund", refund_transaction_path(transaction),
+              params: { external_id: SecureRandom.uuid }, class: "btn-quiet mt-2",
+              aria: { label: "Refund #{transaction.merchant}, #{money(transaction.amount_cents)}" },
+              form: { data: { turbo_confirm: "Refund #{money(transaction.amount_cents)} from #{transaction.merchant}?" } } %>
+      <% end %>
+    </div>
+  </div>
+</li>
