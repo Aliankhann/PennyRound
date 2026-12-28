@@ -88,3 +88,5 @@ test:
 production:
   <<: *default
   url: <%= ENV["DATABASE_URL"] %>
+  # Puma threads and (in async mode) Solid Queue threads share this pool.
+  max_connections: <%= ENV.fetch("DB_POOL", 10) %>
