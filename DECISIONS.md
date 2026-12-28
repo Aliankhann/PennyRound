@@ -32,6 +32,10 @@ each choice below. Don't claim to have hand-written what you didn't.
 | 18 | Migrations and seeding run in the build script | Agent | Render free has no pre-deploy command or shell | A build can change the database before the new code is live |
 | 19 | Demo seed writes models directly in one transaction, then reconciles | Spec + Agent | Past timestamps and no background jobs racing history; rerun changes nothing | Seed does not exercise the services |
 | 20 | Removed the Dockerfile and Thruster | Agent | Render's Ruby runtime uses neither | Regenerate if moving to Fly.io |
+| 21 | Poll every 2s (max 30 tries) only while a sweep is due; no Turbo Streams | Spec + Agent | Simple, stops by itself, shows "taking longer than usual" if the worker is down | Up to 2s delay; the spec mentioned Turbo Streams |
+| 22 | Strict Content Security Policy; charts drawn from a Stimulus controller | Agent | Chartkick's view helper emits inline script and styles that the policy blocks | A little custom JavaScript |
+| 23 | CSP nonce kept per session rather than per request | Agent | Turbo keeps the first page's policy across visits | Weaker than a fresh nonce each request |
+| 24 | Signup says when an email is already taken | Agent | No email delivery to do it privately | Reveals that an account exists |
 
 ## Issues we actually hit
 
@@ -50,7 +54,13 @@ each choice below. Don't claim to have hand-written what you didn't.
 6. **Job threads outgrew the database pool.** Booting production warned that the pool (3) was
    smaller than Solid Queue needs (5), because `RAILS_MAX_THREADS` also sized the pool.
    Fix: a separate `DB_POOL` setting.
-7. **Toolchain (environment, not the app).** The build machine had Ruby 3.3 and could not reach the
+7. **Empty login crashed.** `POST /session` with no parameters raised `ArgumentError` from
+   `authenticate_by` (a 500). It now returns 422.
+8. **Login redirected to a POST URL.** The generated auth code remembered any URL, including POSTs,
+   as the place to return to. It now remembers only GET and HEAD.
+9. **Chart lines hid each other.** While the price was flat, "value" covered "invested".
+   Invested is now dashed and drawn on top.
+10. **Toolchain (environment, not the app).** The build machine had Ruby 3.3 and could not reach the
    official Ruby download host; 3.4 came from conda-forge, which then needed its own C compiler to
    build native gems. Not worth telling in an interview.
 
@@ -71,7 +81,7 @@ A second run finds nothing pending.
 
 **What would you change with more time?**
 Real double-entry ledger with audit history, partial refunds, bulk price lookup for the chart,
-a separate worker service, password reset.
+a separate worker service, password reset, one price query for the chart instead of 30.
 
 **Why are the demo's shares 4.000000000008 and not 4?**
 Each $5 sweep at $30 buys 0.1666... shares, rounded half-up at 12 places; 24 of those add a tiny

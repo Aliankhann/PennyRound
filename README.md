@@ -8,12 +8,11 @@ PennyRound is not affiliated with any financial company and is not financial adv
 
 - **Live demo:** TODO (add the Render URL after deploying)
 - **30-second video:** TODO
-- **Screenshot:** TODO (`docs/dashboard.png`)
 - **CI:** [GitHub Actions](https://github.com/Aliankhann/PennyRound/actions)
 
-## Features
+![Dashboard with seeded demo data](docs/dashboard.png)
 
-TODO before publishing: check each item against the running app and delete what is not there.
+## Features
 
 - Email and password accounts
 - Simulated purchases with a 1x, 2x or 3x round-up multiplier
@@ -118,6 +117,6 @@ isolated guest demo.
 
 I started from a written build specification. The code was implemented with AI agent assistance
 (Claude, working in parallel on separate parts). `DECISIONS.md` records which choices came from the
-spec, which the agent made and which were mine.
+spec, which the agent made and which the owner made.
 
 TODO (owner): describe in your own words what you reviewed, changed and learned.
