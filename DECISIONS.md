@@ -23,12 +23,44 @@ each choice below. Don't claim to have hand-written what you didn't.
 | 9 | Portfolio created by `User after_create` | Agent | Same DB transaction as signup, and every path (seeds, tests, signup) gets one | Callbacks are less explicit than a service |
 | 10 | App time zone is Eastern | Agent | The spec schedules in Eastern time; price dates use `Date.current` | No per-user time zones |
 | 11 | Removed password reset, Kamal, Active Storage, jbuilder | Agent | No mail delivery, deploying to Render, unused | Users cannot reset a password |
+| 12 | Amounts accepted only as a plain decimal string (max two places), parsed with BigDecimal | Agent | Rejects `1e5`, `NaN`, signs, commas and Floats before they become money | `$1,000` with a comma is rejected |
+| 13 | A replayed request (same `external_id`) returns the original and re-enqueues the sweep | Agent | Retries are safe and recover a lost enqueue | Some duplicate, harmless jobs |
+| 14 | Reconciler runs every 5 minutes and does not de-duplicate | Agent | The sweep re-checks under the lock, so duplicates do nothing | Extra queue traffic |
+| 15 | Valuation reads the holding; history is rebuilt from sweeps | Agent | Current value is cheap; each past date only sees what existed then | History does one price query per day (about 30 for the chart) |
 
 ## Issues we actually hit
 
 1. **The spec's association does not boot.** `belongs_to :transaction` raises `ArgumentError`:
    it would override `ActiveRecord#transaction`, the method that opens database transactions.
    Fix: `belongs_to :purchase, class_name: "Transaction", foreign_key: :transaction_id`.
-2. **Toolchain (environment, not the app).** The build machine had Ruby 3.3 and could not reach the
+2. **The spec's calculator accepted a Float.** `[1, 2, 3].include?(2.0)` is true in Ruby, so a
+   multiplier of `2.0` would return Float money. Fix: also require `is_a?(Integer)`.
+3. **A concurrency test that lied.** With the lock removed, the double-sweep test still passed,
+   because a user's first sweep was stopped by the unique index on `holdings` instead. The index
+   does nothing once the holding exists. Fix: start the test with an existing holding.
+4. **A second test that lied.** "Sweep wins over refund" ended in the same final state with or
+   without the lock. Fix: assert what the refund observed, not only the end state.
+5. **The same test timed out even though the lock worked.** Active Record's query cache kept
+   returning the first answer while polling `pg_stat_activity`. Fix: wrap the poll in `uncached`.
+6. **Toolchain (environment, not the app).** The build machine had Ruby 3.3 and could not reach the
    official Ruby download host; 3.4 came from conda-forge, which then needed its own C compiler to
    build native gems. Not worth telling in an interview.
+
+## Interview answers (grounded in this repo; rewrite them in your own words)
+
+**What was the hardest part?**
+Making the sweep safe when it runs twice or at the same time as a refund, and then proving it.
+The code is one `user.with_lock`; the hard part was a test that actually fails without it
+(issues 3 and 4). `spec/concurrency/sweep_locking_spec.rb`: with the lock removed, all 3 fail.
+
+**How do you know money is never double-invested?**
+Job delivery is at-least-once, so the operation is idempotent: it takes the user's row lock,
+re-reads pending round-ups, and marks them invested in the same database transaction as the sweep.
+A second run finds nothing pending.
+
+**What if the app crashes after saving a purchase but before enqueueing the job?**
+`ReconcileSweepsJob` finds users at or over the threshold every 5 minutes and enqueues them again.
+
+**What would you change with more time?**
+Real double-entry ledger with audit history, partial refunds, bulk price lookup for the chart,
+a separate worker service, password reset.
