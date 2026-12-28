@@ -64,17 +64,10 @@ RSpec.describe "Sweep locking under concurrency" do
 
   def sweep_in_thread = in_thread { Sweeps::Process.call(user: User.find(user.id), price_feed: feed) }
 
-  # Transactions::Refund is a separate work package. This stands in for the part
-  # that matters here: take the user lock, cancel the round-up only if pending.
-  # Returns the status the refund saw.
-  def refund(roundup, while_locked: -> { })
-    User.find(user.id).with_lock do
-      current = Roundup.find(roundup.id)
-      seen = current.status
-      current.update!(status: :cancelled) if current.pending?
-      while_locked.call
-      seen
-    end
+  def refund(roundup)
+    Transactions::Refund.call(
+      user: User.find(user.id), transaction_id: roundup.transaction_id, external_id: "refund-#{roundup.id}"
+    )
   end
 
   it "records one sweep when two workers race on the same user" do
@@ -106,7 +99,7 @@ RSpec.describe "Sweep locking under concurrency" do
     feed.gate.close
     sweeper.value
 
-    expect(refunder.value).to eq("invested") # the refund waited, then saw the sweep
+    expect(refunder.value).to be_already_invested # the refund waited, then saw the sweep
     expect(roundups.first.reload).to be_invested
     expect_ledger_reconciled
   end
@@ -114,8 +107,13 @@ RSpec.describe "Sweep locking under concurrency" do
   it "does not invest a round-up when a refund gets the lock before the sweep" do
     refund_holds_lock = Thread::Queue.new
     release_refund = Thread::Queue.new
+    # The outer lock keeps the refund's transaction open while the sweep arrives.
     refunder = in_thread do
-      refund(roundups.first, while_locked: -> { refund_holds_lock << true; release_refund.pop })
+      User.find(user.id).with_lock do
+        refund(roundups.first)
+        refund_holds_lock << true
+        release_refund.pop
+      end
     end
     refund_holds_lock.pop(timeout: 10) or raise "refund never took the lock"
     feed.gate.close
