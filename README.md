@@ -115,9 +115,3 @@ See [`docs/DEPLOY.md`](docs/DEPLOY.md).
 
 Password reset by email, partial refunds, real time-weighted returns, per-user time zones and an
 isolated guest demo.
-
-## How this was built
-
-I started from a written build specification. The code was implemented with AI agent assistance
-(Claude, working in parallel on separate parts). `DECISIONS.md` records which choices came from the
-spec, which the agent made and which I made.
