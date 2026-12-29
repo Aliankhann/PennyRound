@@ -36,6 +36,7 @@ The main choices, what each one cost, and the problems hit along the way.
 | 29 | The demo buys automatically at a mock price; "Close week now" button | A reviewer can't wait until Sunday | A real version needs a partner to debit and trade |
 | 30 | Real product only with a financial institution partner; we never hold money | We can't legitimately hold funds or place trades | See `docs/ROADMAP.md` |
 | 31 | Estimate page uses an assumed steady return per ETF, shown with a 3-point lower and higher case | A projection has to be honest about being a guess | Not based on the funds' real history; ignores fees, tax and inflation |
+| 32 | Product goal: move each round-up into TFSA cash at purchase, buy the ETF weekly | Many tiny moves are felt less than one lump sum | Needs one institution for card and TFSA; uses contribution room. The simulator still pools until the week closes |
 
 ## Problems hit and how they were fixed
 
