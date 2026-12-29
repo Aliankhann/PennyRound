@@ -1,4 +1,4 @@
-# Service contracts (shared by all work packages)
+# Service contracts
 
 Money is integer CAD cents. Shares are BigDecimal / decimal(24,12). Never floats.
 Every mutation of financial state (record, refund, sweep, settings update) runs inside `user.with_lock`.
