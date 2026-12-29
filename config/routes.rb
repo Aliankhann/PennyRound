@@ -8,6 +8,7 @@ Rails.application.routes.draw do
   end
   resource :portfolio, only: :show
   resource :weekly_close, only: :create
+  resource :estimate, only: :show
   resource :settings, only: %i[show update]
 
   # Reveal health status on /up that returns 200 if the app boots with no exceptions, otherwise 500.

@@ -1,5 +1,6 @@
 module ApplicationHelper
   CHART_COLORS = [ "#6f6250", "#1f7a55" ].freeze
+  PROJECTION_COLORS = [ "#6f6250", "#1f7a55", "#c9a24d", "#3d6f9e" ].freeze
 
   def nav_link(label, path)
     current = current_page?(path)
@@ -37,6 +38,18 @@ module ApplicationHelper
       [ "Portfolio value", :value_cents, {} ]
     ].map do |name, field, dataset|
       data = points.to_h { |point| [ point.date.iso8601, "%d.%02d" % point.public_send(field).divmod(100) ] }
+      { name: name, data: data, dataset: dataset }
+    end
+  end
+
+  def projection_series(middle, lower, higher, percent)
+    [
+      [ "You put in", middle, :contributed_cents, { borderDash: [ 6, 4 ] } ],
+      [ "At #{percent}% a year", middle, :value_cents, { borderWidth: 4 } ],
+      [ "At #{percent - 3}%", lower, :value_cents, {} ],
+      [ "At #{percent + 3}%", higher, :value_cents, {} ]
+    ].map do |name, points, field, dataset|
+      data = points.to_h { |point| [ "Year #{point.year}", "%d.%02d" % point.public_send(field).divmod(100) ] }
       { name: name, data: data, dataset: dataset }
     end
   end
