@@ -8,10 +8,9 @@ No real money, bank connection, brokerage or market data is involved. Prices are
 PennyRound is not affiliated with any financial company and is not financial advice.
 
 - **Live demo:** TODO (add the Render URL after deploying)
-- **30-second video:** TODO
 - **CI:** [GitHub Actions](https://github.com/Aliankhann/PennyRound/actions)
 
-![Dashboard with seeded demo data](docs/dashboard.png)
+![Silent walkthrough: a purchase is rounded up, pooled for the week, invested, then capped by a weekly limit](docs/demo.gif)
 
 ## Features
 
