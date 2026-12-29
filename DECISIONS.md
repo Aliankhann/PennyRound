@@ -35,6 +35,7 @@ The main choices, what each one cost, and the problems hit along the way.
 | 28 | User picks the ETF (XEQT, VFV, XBAL), applied at close time | Simple: one choice for the whole pool | Changing it on Sunday moves the whole week |
 | 29 | The demo buys automatically at a mock price; "Close week now" button | A reviewer can't wait until Sunday | A real version needs a partner to debit and trade |
 | 30 | Real product only with a financial institution partner; we never hold money | We can't legitimately hold funds or place trades | See `docs/ROADMAP.md` |
+| 31 | Estimate page uses an assumed steady return per ETF, shown with a 3-point lower and higher case | A projection has to be honest about being a guess | Not based on the funds' real history; ignores fees, tax and inflation |
 
 ## Problems hit and how they were fixed
 

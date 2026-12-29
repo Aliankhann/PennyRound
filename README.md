@@ -9,7 +9,7 @@ PennyRound is not affiliated with any financial company and is not financial adv
 
 - **CI:** [GitHub Actions](https://github.com/Aliankhann/PennyRound/actions)
 
-![Silent walkthrough: a purchase is rounded up, pooled for the week, invested, then capped by a weekly limit](docs/demo.gif)
+![Silent walkthrough: round up a purchase, invest the weekly pool, set a limit, and estimate what $20 a week could become](docs/demo.gif)
 
 ## Features
 
@@ -17,6 +17,7 @@ PennyRound is not affiliated with any financial company and is not financial adv
 - Simulated purchases with a 1x, 2x or 3x round-up multiplier
 - A weekly spending-change limit you set, and a choice of three (fictional-price) ETFs
 - Weekly investment of the pool by a background job, or on demand with "Close week now"
+- An estimate page: what a weekly amount could grow to over 1 to 30 years at an assumed return
 - Full refunds
 - Portfolio value, gain and history from mock prices
 

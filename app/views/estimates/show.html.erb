@@ -1,0 +1,55 @@
+<% content_for :title, "Estimate" %>
+<h1>What could it add up to?</h1>
+<p class="mt-2 text-muted">Drag the sliders. This is an illustration, not a forecast.</p>
+
+<%= form_with url: estimate_path, method: :get, class: "card mt-5 grid gap-5 sm:grid-cols-3",
+      data: { controller: "autosubmit", turbo_frame: "estimate_result", turbo_action: "replace" } do %>
+  <div>
+    <label for="weekly" class="label">Each week: <output data-autosubmit-target="output" data-for="weekly">$<%= @weekly %></output></label>
+    <input type="range" id="weekly" name="weekly" min="1" max="100" value="<%= @weekly %>" class="w-full accent-leaf-dark" data-action="input->autosubmit#change" data-prefix="$">
+  </div>
+  <div>
+    <label for="years" class="label">For: <output data-autosubmit-target="output" data-for="years"><%= @years %> years</output></label>
+    <input type="range" id="years" name="years" min="1" max="30" value="<%= @years %>" class="w-full accent-leaf-dark" data-action="input->autosubmit#change" data-suffix=" years">
+  </div>
+  <div>
+    <label for="etf" class="label">Invested in</label>
+    <%= select_tag :etf, options_for_select(Sweep::ETFS.map { |symbol, name| [ "#{symbol} (#{name})", symbol ] }, @etf), class: "input", data: { action: "change->autosubmit#change" } %>
+  </div>
+  <noscript><button class="btn">Update</button></noscript>
+<% end %>
+
+<%= turbo_frame_tag "estimate_result", class: "mt-5 block space-y-5" do %>
+  <% last = @middle.last %>
+  <section class="card" aria-label="Estimate">
+    <p class="stat-label">After <%= pluralize(@years, "year") %> of $<%= @weekly %> a week in <%= @etf %>, at an assumed <%= @percent %>% a year</p>
+    <p class="font-display text-5xl tabular-nums" id="estimate_value"><%= money(last.value_cents) %></p>
+    <p class="mt-2 tabular-nums">You put in <strong id="estimate_contributed"><%= money(last.contributed_cents) %></strong>.
+      Growth adds <strong class="<%= gain_class(last.value_cents - last.contributed_cents) %>"><%= money(last.value_cents - last.contributed_cents) %></strong>.</p>
+    <p class="mt-1 text-sm text-muted tabular-nums">At <%= @percent - 3 %>% a year: <%= money(@lower.last.value_cents) %>. At <%= @percent + 3 %>%: <%= money(@higher.last.value_cents) %>.</p>
+  </section>
+
+  <section class="card" aria-labelledby="growth_heading">
+    <h2 id="growth_heading">Year by year</h2>
+    <div class="mt-3 h-72 w-full" role="img" aria-label="Line chart of the amount put in and its estimated value each year"
+         data-controller="chart" data-chart-series-value="<%= projection_series(@middle, @lower, @higher, @percent).to_json %>"
+         data-chart-colors-value="<%= ApplicationHelper::PROJECTION_COLORS.to_json %>">Loading chart…</div>
+  </section>
+
+  <section class="card">
+    <h2>Milestones at <%= @percent %>% a year</h2>
+    <table class="mt-3 w-full text-left tabular-nums">
+      <thead class="text-sm text-muted"><tr><th class="py-1 font-medium">Year</th><th class="font-medium">You put in</th><th class="text-right font-medium">Could be worth</th></tr></thead>
+      <tbody class="divide-y divide-line">
+        <% @milestones.each do |point| %>
+          <tr><td class="py-2"><%= point.year %></td><td><%= money(point.contributed_cents) %></td><td class="text-right font-semibold"><%= money(point.value_cents) %></td></tr>
+        <% end %>
+      </tbody>
+    </table>
+  </section>
+
+  <p class="text-sm text-muted">
+    Assumes you invest $<%= @weekly %> every single week. Round-ups average about 50¢ a purchase, so $<%= @weekly %> takes roughly <%= @weekly * 2 %> purchases a week.
+    The return is a made-up steady rate, not <%= @etf %>'s record. Real funds go up and down and can lose money. Fees, taxes and inflation are left out. Not financial advice.
+  </p>
+<% end %>
