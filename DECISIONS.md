@@ -1,12 +1,8 @@
-# PennyRound: decisions and interview notes
+# PennyRound: design decisions
 
-A working log. "Spec" = came from the build spec. "Agent" = chosen by Claude while building
-(review these; change any you disagree with). "You" = your call.
-
-## How this was built (say this honestly)
-The build spec was written up front. Claude (an AI coding agent) implemented it with parallel
-sub-agents under one integrator. Your part is reviewing, running it, and being able to defend
-each choice below. Don't claim to have hand-written what you didn't.
+The main choices, what each one cost, and the problems hit along the way.
+**Who decided:** "Spec" is the written build specification, "Agent" is the AI coding agent that
+implemented it, and "Me" is my own call.
 
 ## Decisions
 
@@ -36,14 +32,14 @@ each choice below. Don't claim to have hand-written what you didn't.
 | 22 | Strict Content Security Policy; charts drawn from a Stimulus controller | Agent | Chartkick's view helper emits inline script and styles that the policy blocks | A little custom JavaScript |
 | 23 | CSP nonce kept per session rather than per request | Agent | Turbo keeps the first page's policy across visits | Weaker than a fresh nonce each request |
 | 24 | Signup says when an email is already taken | Agent | No email delivery to do it privately | Reveals that an account exists |
-| 25 | Weekly pool (Mon to Sun, Eastern) replaces the $5 threshold | You | Matches how you want to save | The spec's $5 rule and its interview story about enqueue-after-purchase |
-| 26 | Weekly cap the user sets ($1 to $100, default $20); the round-up that crosses it is trimmed | You (trimming: Agent) | Spending can't exceed the plan | The database can no longer require amount = base x multiplier, only <= |
+| 25 | Weekly pool (Mon to Sun, Eastern) replaces the $5 threshold | Me | Matches how I want to save | The spec's $5 rule and enqueueing a job right after each purchase |
+| 26 | Weekly cap the user sets ($1 to $100, default $20); the round-up that crosses it is trimmed | Me (trimming: Agent) | Spending can't exceed the plan | The database can no longer require amount = base x multiplier, only <= |
 | 27 | A refunded, not yet invested round-up gives cap room back | Agent | It was never saved | Cap depends on refunds |
-| 28 | User picks the ETF (XEQT, VFV, XBAL), applied at close time | You (timing: Agent) | Simple: one choice for the whole pool | Changing it on Sunday moves the whole week |
-| 29 | The demo buys automatically at a mock price; "Close week now" button | You + Agent | A reviewer can't wait until Sunday | A real version needs a partner to debit and trade |
-| 30 | Real product only with a financial institution partner; we never hold money | You | We can't legitimately hold funds or place trades | See `docs/ROADMAP.md` |
+| 28 | User picks the ETF (XEQT, VFV, XBAL), applied at close time | Me (timing: Agent) | Simple: one choice for the whole pool | Changing it on Sunday moves the whole week |
+| 29 | The demo buys automatically at a mock price; "Close week now" button | Me + Agent | A reviewer can't wait until Sunday | A real version needs a partner to debit and trade |
+| 30 | Real product only with a financial institution partner; we never hold money | Me | We can't legitimately hold funds or place trades | See `docs/ROADMAP.md` |
 
-## Issues we actually hit
+## Problems hit and how they were fixed
 
 1. **The spec's association does not boot.** `belongs_to :transaction` raises `ArgumentError`:
    it would override `ActiveRecord#transaction`, the method that opens database transactions.
@@ -66,37 +62,3 @@ each choice below. Don't claim to have hand-written what you didn't.
    as the place to return to. It now remembers only GET and HEAD.
 9. **Chart lines hid each other.** While the price was flat, "value" covered "invested".
    Invested is now dashed and drawn on top.
-10. **Toolchain (environment, not the app).** The build machine had Ruby 3.3 and could not reach the
-   official Ruby download host; 3.4 came from conda-forge, which then needed its own C compiler to
-   build native gems. Not worth telling in an interview.
-
-## Interview answers (grounded in this repo; rewrite them in your own words)
-
-**What was the hardest part?**
-Making money rules hold under concurrency (double sweep, refund during sweep, two purchases at
-the cap), and then proving it.
-The code is one `user.with_lock`; the hard part was a test that actually fails without it
-(issues 3 and 4). `spec/concurrency/sweep_locking_spec.rb`: removing the sweep's lock fails 3 tests; removing the
-purchase lock lets two purchases exceed the weekly cap.
-
-**How do you know money is never double-invested?**
-Job delivery is at-least-once, so the operation is idempotent: it takes the user's row lock,
-re-reads pending round-ups, and marks them invested in the same database transaction as the sweep.
-A second run finds nothing pending.
-
-**What if the weekly job fails or the server is down on Monday?**
-Purchases no longer enqueue anything. `WeeklyCloseJob` runs hourly and finds anyone with round-ups
-from a finished week, so a missed or failed run is picked up by the next one.
-
-**What would you change with more time?**
-Real double-entry ledger with audit history, partial refunds, bulk price lookup for the chart,
-a separate worker service, password reset, a partner integration (`docs/ROADMAP.md`).
-
-**Why are the demo's shares 4.000000000008 and not 4?**
-Each $5 sweep at $30 buys 0.1666... shares, rounded half-up at 12 places; 24 of those add a tiny
-surplus. The value still rounds to exactly $129.60. It is the rounding policy, visible.
-
-**How would you make this real?**
-Partner with an institution that holds the money and places trades. PennyRound only records what
-round-ups are owed, then asks for one debit a week. The sweep becomes a multi-step process with
-failure states. See `docs/ROADMAP.md`.

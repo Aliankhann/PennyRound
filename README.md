@@ -7,7 +7,6 @@ chose, in fractional shares at a made-up price.
 No real money, bank connection, brokerage or market data is involved. Prices are fictional.
 PennyRound is not affiliated with any financial company and is not financial advice.
 
-- **Live demo:** TODO (add the Render URL after deploying)
 - **CI:** [GitHub Actions](https://github.com/Aliankhann/PennyRound/actions)
 
 ![Silent walkthrough: a purchase is rounded up, pooled for the week, invested, then capped by a weekly limit](docs/demo.gif)
@@ -121,6 +120,4 @@ isolated guest demo.
 
 I started from a written build specification. The code was implemented with AI agent assistance
 (Claude, working in parallel on separate parts). `DECISIONS.md` records which choices came from the
-spec, which the agent made and which the owner made.
-
-TODO (owner): describe in your own words what you reviewed, changed and learned.
+spec, which the agent made and which I made.
