@@ -1,0 +1,44 @@
+@import "tailwindcss";
+
+@theme {
+  --color-paper: #f6f1e8;
+  --color-card: #fffdf9;
+  --color-line: #e4dccd;
+  --color-ink: #16232b;
+  --color-muted: #55636b;
+  --color-leaf: #1f7a55;
+  --color-leaf-dark: #175c40;
+  --color-mint: #e3f0e8;
+  --color-loss: #a2382b;
+  --font-display: ui-serif, "Iowan Old Style", "Palatino Linotype", Georgia, serif;
+}
+
+@layer base {
+  body { @apply bg-paper text-ink antialiased; }
+  h1 { @apply font-display text-3xl font-semibold tracking-tight; }
+  h2 { @apply font-display text-xl font-semibold; }
+  :focus-visible { @apply outline-2 outline-offset-2 outline-leaf-dark; }
+}
+
+@layer components {
+  .card { @apply rounded-2xl border border-line bg-card p-5; }
+  .btn { @apply inline-flex min-h-11 cursor-pointer items-center justify-center rounded-full bg-leaf-dark px-5 py-2 font-semibold text-white hover:bg-ink disabled:cursor-wait disabled:opacity-60; }
+  .btn-quiet { @apply inline-flex min-h-9 cursor-pointer items-center justify-center rounded-full border border-line px-3 py-1 text-sm font-medium hover:border-ink disabled:opacity-60; }
+  .link { @apply font-medium text-leaf-dark underline underline-offset-2; }
+  .label { @apply mb-1 block text-sm font-semibold; }
+  .input { @apply block min-h-11 w-full rounded-lg border border-muted/60 bg-white px-3 py-2; }
+  .nav-link { @apply rounded-full px-3 py-2 text-sm font-medium text-muted hover:text-ink; }
+  .nav-link-active { @apply bg-mint text-leaf-dark; }
+  .stat-label { @apply text-sm text-muted; }
+  .stat-value { @apply font-display text-2xl tabular-nums; }
+  .badge { @apply inline-block rounded-full px-2 py-0.5 text-xs font-semibold; }
+  .badge-pending { @apply bg-amber-100 text-amber-900; }
+  .badge-invested { @apply bg-mint text-leaf-dark; }
+  .badge-muted { @apply bg-stone-100 text-stone-700; }
+}
+
+/* The "jar": pending round-ups filling toward the sweep threshold. */
+.jar { appearance: none; display: block; width: 100%; height: 0.75rem; border: 0; border-radius: 9999px; overflow: hidden; background: var(--color-mint); }
+.jar::-webkit-progress-bar { background: var(--color-mint); }
+.jar::-webkit-progress-value { background: var(--color-leaf); }
+.jar::-moz-progress-bar { background: var(--color-leaf); }

@@ -1,0 +1,10 @@
+<% if errors.present? %>
+  <div role="alert" id="error_summary" tabindex="-1" class="mb-4 rounded-lg border border-loss/30 bg-red-50 px-4 py-3 text-loss">
+    <p class="font-semibold">Please fix the following:</p>
+    <ul class="list-disc pl-5">
+      <% errors.each do |message| %>
+        <li><%= message %></li>
+      <% end %>
+    </ul>
+  </div>
+<% end %>
