@@ -1,7 +1,8 @@
 # PennyRound
 
-A round-up investing **simulator**: purchases are rounded up to the next dollar, and once $5.00
-of spare change is waiting it is "invested" in fractional shares at a made-up price.
+A round-up investing **simulator**: purchases are rounded up to the next dollar, the spare change
+pools for the week up to a limit you set, and each Sunday night it is "invested" into the ETF you
+chose, in fractional shares at a made-up price.
 
 No real money, bank connection, brokerage or market data is involved. Prices are fictional.
 PennyRound is not affiliated with any financial company and is not financial advice.
@@ -16,16 +17,20 @@ PennyRound is not affiliated with any financial company and is not financial adv
 
 - Email and password accounts
 - Simulated purchases with a 1x, 2x or 3x round-up multiplier
-- Automatic sweep of the whole pending balance once it reaches $5.00, run by a background job
+- A weekly spending-change limit you set, and a choice of three (fictional-price) ETFs
+- Weekly investment of the pool by a background job, or on demand with "Close week now"
 - Full refunds
 - Portfolio value, gain and history from mock prices
 
 ### Simulation limits
 
-- CAD only, one fictional symbol price series (labelled XEQT), fixed $5.00 threshold
+- CAD only; made-up prices labelled XEQT, VFV and XBAL
 - No fees, dividends, FX, splits, sales or tax rules. Cost basis is a simple sum of amounts invested
 - No partial refunds. Refunding after the round-up was invested leaves the investment in place
 - No password reset (the app sends no email)
+
+To run it locally see [`docs/LOCAL_DEMO.md`](docs/LOCAL_DEMO.md). The plan for an app and a
+financial-institution partnership is in [`docs/ROADMAP.md`](docs/ROADMAP.md).
 
 ## Stack
 
@@ -77,7 +82,7 @@ Needs Ruby 3.4 (see `.ruby-version`) and a running PostgreSQL.
 To run the pieces separately: `bin/rails server`, `bin/rails tailwindcss:watch`, `bin/jobs`.
 
 The seed creates `demo@pennyround.example` with password `pennyround-demo` (development only),
-holding 24 past sweeps ($120.00 invested, worth $129.60) and $4.65 pending. Running it again
+holding 24 past weekly investments ($120.00 invested, worth $129.60) and $4.65 pending. Running it again
 changes nothing.
 
 ### Environment variables

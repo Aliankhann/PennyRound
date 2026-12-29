@@ -12,8 +12,8 @@ RSpec.describe Sweeps::Process do
     expect(Roundup.where.not(status: "pending")).to be_empty
   end
 
-  it "does nothing at 499 cents" do
-    create_pending(user, 499)
+  it "does not invest the week that is still open" do
+    create_pending(user, 600, at: Time.current)
 
     expect(sweep!).to be_nil
     expect_nothing_written
@@ -23,8 +23,26 @@ RSpec.describe Sweeps::Process do
     expect(sweep!).to be_nil
   end
 
-  [ 500, 501 ].each do |total|
-    it "invests all pending round-ups at #{total} cents" do
+  it "splits weeks at Monday midnight Eastern" do
+    travel_to Time.zone.local(2026, 3, 9, 9) # a Monday
+    create(:investing_price_point, priced_on: Date.current)
+    last_week = create_pending(user, 40, at: Time.zone.local(2026, 3, 8, 23, 59)).sole
+    this_week = create_pending(user, 30, at: Time.zone.local(2026, 3, 9, 0, 0)).sole
+
+    expect(sweep!.amount_cents).to eq(40)
+    expect(last_week.reload).to be_invested
+    expect(this_week.reload).to be_pending
+  end
+
+  it "includes the open week when asked to close now" do
+    create_pending(user, 530, at: Time.current)
+
+    expect(described_class.call(user: user, include_current_week: true).amount_cents).to eq(530)
+    expect_ledger_reconciled
+  end
+
+  [ 1, 1_240 ].each do |total|
+    it "invests the whole finished-week pool of #{total} cents" do
       roundups = create_pending(user, total)
 
       sweep = sweep!
@@ -36,10 +54,18 @@ RSpec.describe Sweeps::Process do
     end
   end
 
-  it "rounds shares half-up to 12 places and records cost basis" do
-    create_pending(user, 520)
+  it "buys the user's chosen ETF" do
+    create(:investing_price_point, symbol: "VFV", price_cents: 15_000)
+    user.update!(etf_symbol: "VFV")
+    create_pending(user, 600)
 
+    expect(sweep!).to have_attributes(symbol: "VFV", shares: BigDecimal("0.04"))
+    expect(user.portfolio.holdings.sole.symbol).to eq("VFV")
+  end
+
+  it "rounds shares half-up to 12 places and records cost basis" do
     travel_to(Time.zone.local(2026, 3, 1, 10)) do
+      create_pending(user, 520)
       create(:investing_price_point, priced_on: Date.current, price_cents: 3_000)
       expect(sweep!).to have_attributes(shares: BigDecimal("0.173333333333"), executed_at: Time.current)
     end
@@ -63,10 +89,7 @@ RSpec.describe Sweeps::Process do
     cancelled.update!(status: :cancelled)
     create_pending(user, 499)
 
-    expect(sweep!).to be_nil
-
-    create_pending(user, 1)
-    expect(sweep!.amount_cents).to eq(500)
+    expect(sweep!.amount_cents).to eq(499)
     expect(cancelled.reload).to have_attributes(status: "cancelled", sweep_id: nil)
     expect_ledger_reconciled
   end

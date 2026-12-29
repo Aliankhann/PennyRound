@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_29_000003) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_29_000004) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -57,7 +57,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_000003) do
     t.index ["sweep_id"], name: "index_roundups_on_sweep_id"
     t.index ["transaction_id"], name: "index_roundups_on_transaction_id", unique: true
     t.check_constraint "(status::text = 'invested'::text) = (sweep_id IS NOT NULL)", name: "roundups_sweep_iff_invested"
-    t.check_constraint "amount_cents = (base_amount_cents * multiplier)", name: "roundups_amount_product"
+    t.check_constraint "amount_cents > 0 AND amount_cents <= (base_amount_cents * multiplier)", name: "roundups_amount_within_product"
     t.check_constraint "base_amount_cents >= 1 AND base_amount_cents <= 99", name: "roundups_base_range"
     t.check_constraint "multiplier = ANY (ARRAY[1, 2, 3])", name: "roundups_multiplier_allowed"
     t.check_constraint "status::text = ANY (ARRAY['pending'::character varying, 'invested'::character varying, 'cancelled'::character varying]::text[])", name: "roundups_status_allowed"
@@ -260,10 +260,12 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_000003) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.integer "roundup_multiplier", default: 1, null: false
-    t.integer "sweep_threshold_cents", default: 500, null: false
+    t.integer "weekly_cap_cents", default: 2000, null: false
+    t.string "etf_symbol", default: "XEQT", null: false
     t.index ["email_address"], name: "index_users_on_email_address", unique: true
+    t.check_constraint "etf_symbol::text = ANY (ARRAY['XEQT'::character varying, 'VFV'::character varying, 'XBAL'::character varying]::text[])", name: "users_etf_allowed"
     t.check_constraint "roundup_multiplier = ANY (ARRAY[1, 2, 3])", name: "users_multiplier_allowed"
-    t.check_constraint "sweep_threshold_cents = 500", name: "users_threshold_fixed"
+    t.check_constraint "weekly_cap_cents >= 100 AND weekly_cap_cents <= 10000", name: "users_weekly_cap_range"
   end
 
   add_foreign_key "holdings", "portfolios"

@@ -8,13 +8,13 @@ class Roundup < ApplicationRecord
   validates :base_amount_cents, numericality: { only_integer: true, in: 1..99 }
   validates :multiplier, inclusion: { in: User::MULTIPLIERS }
   validates :amount_cents, numericality: { only_integer: true, greater_than: 0 }
-  validate :amount_matches_multiplier
+  validate :amount_within_multiplier
   validate :sweep_matches_status
 
   private
-    def amount_matches_multiplier
+    def amount_within_multiplier
       return unless base_amount_cents && multiplier && amount_cents
-      errors.add(:amount_cents, "must equal base times multiplier") unless amount_cents == base_amount_cents * multiplier
+      errors.add(:amount_cents, "cannot exceed base times multiplier") if amount_cents > base_amount_cents * multiplier
     end
 
     def sweep_matches_status

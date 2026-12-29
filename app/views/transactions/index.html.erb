@@ -5,8 +5,7 @@
   <%= link_to "Add simulated purchase", new_transaction_path, class: "btn" %>
 </div>
 
-<%= render layout: "shared/live", locals: { id: "feed", url: transactions_path(page: (@page if @page > 1)) } do %>
-  <div class="mt-5 space-y-5">
+<div class="mt-5 space-y-5">
     <%= render "shared/pending" %>
 
     <section class="card" aria-label="Transactions">
@@ -26,5 +25,4 @@
         <span><%= link_to "Older", transactions_path(page: @next_page), class: "btn-quiet" if @next_page %></span>
       </nav>
     <% end %>
-  </div>
-<% end %>
+</div>

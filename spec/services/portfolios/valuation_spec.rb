@@ -19,10 +19,11 @@ RSpec.describe Portfolios::Valuation do
 
     result = described_class.call(portfolio, price_feed: quote(3_300))
 
-    expect(result).to have_attributes(total_invested_cents: 1_600, shares: BigDecimal("0.510833333333"),
-      cost_basis_cents: 1_600, price_cents: 3_300, market_value_cents: 1_686, gain_cents: 86)
+    expect(result).to have_attributes(total_invested_cents: 1_600, cost_basis_cents: 1_600,
+      market_value_cents: 1_686, gain_cents: 86)
+    expect(result.positions.sole).to have_attributes(symbol: "XEQT", shares: BigDecimal("0.510833333333"), price_cents: 3_300)
     expect(result.return_percent.round(2)).to eq(BigDecimal("5.38"))
-    expect(result.average_cost_cents.round).to eq(3_132)
+    expect(result.positions.sole.average_cost_cents.round).to eq(3_132)
     expect(result.return_percent).to be_a(BigDecimal)
     expect_ledger_reconciled
   end
@@ -44,8 +45,21 @@ RSpec.describe Portfolios::Valuation do
     create_pending(user, 499)
 
     expect(described_class.call(portfolio)).to have_attributes(total_invested_cents: 0, cost_basis_cents: 0,
-      shares: 0, market_value_cents: 0, gain_cents: 0, return_percent: nil, average_cost_cents: nil,
-      price_cents: 3_000)
+      market_value_cents: 0, gain_cents: 0, return_percent: nil, positions: [])
+  end
+
+  it "adds up several ETFs" do
+    create(:investing_price_point, symbol: "VFV", price_cents: 15_000)
+    invest(600, at: 3_000)
+    user.update!(etf_symbol: "VFV")
+    create_pending(user, 300)
+    Sweeps::Process.call(user: user)
+
+    result = described_class.call(portfolio)
+
+    expect(result).to have_attributes(cost_basis_cents: 900, market_value_cents: 900)
+    expect(result.positions.map(&:symbol)).to eq([ "VFV", "XEQT" ])
+    expect_ledger_reconciled
   end
 
   it "uses as_of to choose the price" do
@@ -59,13 +73,15 @@ RSpec.describe Portfolios::Valuation do
     invest(600, at: 3_000)
     price.destroy!
 
-    expect(described_class.call(portfolio)).to have_attributes(price_cents: nil, market_value_cents: nil,
-      gain_cents: nil, return_percent: nil, average_cost_cents: BigDecimal("3000"), cost_basis_cents: 600)
+    result = described_class.call(portfolio)
+
+    expect(result).to have_attributes(market_value_cents: nil, gain_cents: nil, return_percent: nil, cost_basis_cents: 600)
+    expect(result.positions.sole).to have_attributes(price_cents: nil, average_cost_cents: BigDecimal("3000"))
   end
 
   it "shows zero, not nil, for an empty portfolio with no price data" do
     price.destroy!
 
-    expect(described_class.call(portfolio)).to have_attributes(price_cents: nil, market_value_cents: 0, gain_cents: 0)
+    expect(described_class.call(portfolio)).to have_attributes(market_value_cents: 0, gain_cents: 0)
   end
 end

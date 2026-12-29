@@ -13,7 +13,14 @@ class User < ApplicationRecord
   validates :email_address, presence: true, uniqueness: true, format: { with: URI::MailTo::EMAIL_REGEXP }
   validates :password, length: { minimum: 8 }, allow_nil: true
   validates :roundup_multiplier, inclusion: { in: MULTIPLIERS }
-  validates :sweep_threshold_cents, inclusion: { in: [ 500 ] }
+  validates :weekly_cap_cents, numericality: { only_integer: true, in: 100..10_000 }
+  validates :etf_symbol, inclusion: { in: Sweep::ETFS.keys }
+
+  # Round-ups counted against the current week's cap (Monday to Sunday, app time zone).
+  # Cancelled (refunded before investing) round-ups give their room back.
+  def round_up_cents_this_week
+    roundups.where.not(status: :cancelled).where(transactions: { occurred_at: Time.current.all_week }).sum(:amount_cents)
+  end
 
   # Runs inside the same database transaction as the user insert.
   after_create :create_portfolio!

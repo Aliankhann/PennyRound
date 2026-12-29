@@ -45,17 +45,17 @@ RSpec.describe "Sweep jobs" do
     end
   end
 
-  describe ReconcileSweepsJob do
-    it "enqueues exactly the users at or over the threshold" do
-      at, over, under, cancelled = create_list(:user, 4)
-      create_pending(at, 500)
-      create_pending(over, 900)
-      create_pending(under, 499)
+  describe WeeklyCloseJob do
+    it "enqueues exactly the users with pending round-ups from a finished week" do
+      due, open_week, cancelled = create_list(:user, 3)
+      create_pending(due, 40)
+      create_pending(due, 40)
+      create_pending(open_week, 900, at: Time.current)
       create_pending(cancelled, 600).each { |r| r.update!(status: :cancelled) }
 
       described_class.perform_now
 
-      expect(enqueued_jobs.map { |j| j["arguments"] }).to contain_exactly([ at.id ], [ over.id ])
+      expect(enqueued_jobs.map { |j| j["arguments"] }).to contain_exactly([ due.id ])
     end
 
     it "recovers a sweep whose enqueue was missed" do
@@ -69,9 +69,9 @@ RSpec.describe "Sweep jobs" do
 
     %w[development production].each do |env|
       it "is scheduled as a valid recurring task in #{env}" do
-        options = Rails.application.config_for(:recurring, env: env).fetch(:reconcile_sweeps)
+        options = Rails.application.config_for(:recurring, env: env).fetch(:weekly_close)
 
-        expect(SolidQueue::RecurringTask.from_configuration("reconcile_sweeps", **options)).to be_valid
+        expect(SolidQueue::RecurringTask.from_configuration("weekly_close", **options)).to be_valid
         expect(options[:class]).to eq(described_class.name)
       end
     end

@@ -1,5 +1,0 @@
-<%# A frame that reloads itself only while a sweep is eligible. %>
-<%= turbo_frame_tag id, target: "_top", class: "block",
-      data: { controller: "poll", poll_url_value: url, action: "turbo:frame-missing->poll#missing" } do %>
-  <%= yield %>
-<% end %>

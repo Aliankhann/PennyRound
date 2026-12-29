@@ -70,6 +70,17 @@ RSpec.describe "Sweep locking under concurrency" do
     )
   end
 
+  it "never lets two purchases together exceed the weekly cap" do
+    user.update!(weekly_cap_cents: 100)
+    buy = ->(id) do
+      Transactions::Record.call(user: User.find(user.id), merchant: "Cafe", amount: "2.01", category: "coffee", external_id: id)
+    end
+
+    6.times.map { |i| in_thread { buy.call("race-#{i}") } }.each(&:value)
+
+    expect(User.find(user.id).round_up_cents_this_week).to eq(100)
+  end
+
   it "records one sweep when two workers race on the same user" do
     # Give the user an existing holding first. On a first-ever sweep the unique
     # index on holdings would also stop the duplicate and hide a missing lock.
@@ -122,9 +133,9 @@ RSpec.describe "Sweep locking under concurrency" do
     release_refund.close
     refunder.value
 
-    expect(sweeper.value).to be_nil
+    expect(sweeper.value.amount_cents).to eq(500 - roundups.first.amount_cents) # everything but the refunded one
     expect(roundups.first.reload).to be_cancelled
-    expect(Sweep.count).to eq(0)
+    expect(Sweep.count).to eq(1)
     expect_ledger_reconciled
   end
 end

@@ -1,10 +1,10 @@
 module InvestingHelpers
   # Creates pending round-ups adding up to exactly total_cents (each at most 99).
-  def create_pending(user, total_cents)
+  def create_pending(user, total_cents, at: 1.week.ago)
     full, rest = total_cents.divmod(99)
     ([ 99 ] * full + [ rest ]).reject(&:zero?).map do |cents|
       FactoryBot.create(:investing_roundup, base_amount_cents: cents,
-        purchase: FactoryBot.create(:investing_purchase, user: user, amount_cents: 500 - cents))
+        purchase: FactoryBot.create(:investing_purchase, user: user, amount_cents: 500 - cents, occurred_at: at))
     end
   end
 

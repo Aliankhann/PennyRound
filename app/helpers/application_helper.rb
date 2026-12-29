@@ -49,7 +49,10 @@ module ApplicationHelper
     when "pending" then [ "Pending", "badge-pending" ]
     when "invested" then [ transaction.refunded? ? "Invested, then refunded" : "Invested", "badge-invested" ]
     when "cancelled" then [ "Cancelled by refund", "badge-muted" ]
-    else [ transaction.refunded? ? "Refunded" : "No round-up", "badge-muted" ]
+    else
+      return [ "Refunded", "badge-muted" ] if transaction.refunded?
+
+      [ (transaction.amount_cents % 100).zero? ? "No round-up" : "Weekly limit reached", "badge-muted" ]
     end
   end
 end

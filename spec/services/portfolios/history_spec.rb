@@ -8,8 +8,8 @@ RSpec.describe Portfolios::History do
 
   def invest_at(time, cents)
     travel_to(time) do
-      create_pending(user, cents)
-      Sweeps::Process.call(user: user)
+      create_pending(user, cents, at: Time.current)
+      Sweeps::Process.call(user: user, include_current_week: true)
     end
   end
 
@@ -18,13 +18,14 @@ RSpec.describe Portfolios::History do
       .map { |p| [ p.date.day, p.value_cents, p.contributed_cents ] }
   end
 
-  it "accumulates sweeps by date, carrying prices forward and skipping dates with none" do
+  it "accumulates sweeps by date, carrying prices forward and showing zero before the first investment" do
     price_on(2, 3_000)
     price_on(4, 3_200)
     invest_at(Time.zone.local(2026, 1, 3, 12), 600) # 0.2 shares
     invest_at(Time.zone.local(2026, 1, 5, 12), 640) # 0.2 shares
 
     expect(history(1, 5)).to eq([
+      [ 1, 0, 0 ],
       [ 2, 0, 0 ],
       [ 3, 600, 600 ],
       [ 4, 640, 600 ],
@@ -46,9 +47,13 @@ RSpec.describe Portfolios::History do
     expect(history(3, 3)).to eq([ [ 3, 600, 600 ] ])
   end
 
-  it "is empty without price data or for a reversed range" do
-    expect(history(1, 3)).to eq([])
+  it "skips dates where a held ETF has no price yet, and is empty for a reversed range" do
     price_on(1, 3_000)
+    invest_at(Time.zone.local(2026, 1, 1, 12), 600)
+    PricePoint.delete_all
+    price_on(3, 3_000)
+
+    expect(history(1, 3)).to eq([ [ 3, 600, 600 ] ])
     expect(history(3, 1)).to eq([])
   end
 end

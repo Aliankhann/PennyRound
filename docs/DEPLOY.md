@@ -39,8 +39,8 @@ live dashboard when this was written.
 2. Visit `<URL>/up`. It should be a plain green page.
 3. In **Logs**, look for `Seeds: created demo account ...` and `SolidQueue-... Started Worker`.
 4. Log in as `demo@pennyround.example` with your demo password.
-5. Add a $4.35 purchase and confirm the $5.30 sweep settles within a few seconds. This is the
-   test that the background worker really runs.
+5. Add a $4.35 purchase, press "Close week now", and confirm $5.30 is invested. The button does not
+   use the background worker, so also check the logs for `WeeklyCloseJob` after the next full hour.
 6. Put the URL in `README.md`.
 
 ## Free plan limits (checked December 2026; re-check before relying on them)

@@ -28,9 +28,9 @@ RSpec.describe "Authentication", type: :request do
   end
 
   it "ignores attributes a visitor may not set at registration" do
-    post registration_path, params: { user: { email_address: "new@example.com", password: "password123", roundup_multiplier: 3, sweep_threshold_cents: 1 } }
+    post registration_path, params: { user: { email_address: "new@example.com", password: "password123", roundup_multiplier: 3, weekly_cap_cents: 1 } }
 
-    expect(User.find_by!(email_address: "new@example.com")).to have_attributes(roundup_multiplier: 1, sweep_threshold_cents: 500)
+    expect(User.find_by!(email_address: "new@example.com")).to have_attributes(roundup_multiplier: 1, weekly_cap_cents: 2000)
   end
 
   it "renders 422 for an invalid or duplicate registration" do

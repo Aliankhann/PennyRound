@@ -21,15 +21,10 @@ module Transactions
     def call
       amount_cents = validate!
 
-      purchase, sweep_due = @user.with_lock do
-        record = find_replay(amount_cents) || create_purchase(amount_cents)
-        [ record, @user.roundups.pending.sum(:amount_cents) >= @user.sweep_threshold_cents ]
+      # The lock also makes the weekly cap safe: two purchases cannot both take the last cents.
+      @user.with_lock do
+        find_replay(amount_cents) || create_purchase(amount_cents)
       end
-
-      # Also runs on replays: the job is idempotent, and a retry can recover a lost enqueue.
-      # enqueue_after_transaction_commit on the job covers callers that wrap us in a transaction.
-      ProcessSweepJob.perform_later(@user.id) if sweep_due
-      purchase
     end
 
     private
@@ -87,12 +82,13 @@ module Transactions
         base = Roundups::Calculator.call(amount_cents: purchase.amount_cents)
         return if base.zero?
 
-        # with_lock reloaded the user, so this is the multiplier in force right now.
+        # with_lock reloaded the user, so these are the settings in force right now.
         multiplier = @user.roundup_multiplier
-        purchase.create_roundup!(
-          base_amount_cents: base, multiplier: multiplier,
-          amount_cents: Roundups::Calculator.call(amount_cents: purchase.amount_cents, multiplier: multiplier)
-        )
+        full = Roundups::Calculator.call(amount_cents: purchase.amount_cents, multiplier: multiplier)
+        amount = [ full, @user.weekly_cap_cents - @user.round_up_cents_this_week ].min
+        return unless amount.positive? # weekly cap reached
+
+        purchase.create_roundup!(base_amount_cents: base, multiplier: multiplier, amount_cents: amount)
       end
   end
 end

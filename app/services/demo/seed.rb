@@ -15,14 +15,16 @@ module Demo
     DEFAULT_EMAIL = "demo@pennyround.example"
     DEVELOPMENT_PASSWORD = "pennyround-demo"
 
-    SYMBOL = Sweep::SYMBOL
-    SWEEP_DAYS = 24
+    SYMBOL = "XEQT"
+    SWEEP_WEEKS = 24
     SWEEP_CENTS = 500
     ACQUISITION_PRICE_CENTS = 3_000
     # The last six days up to the seed date: a mixed trend ending at $32.40.
     TREND_CENTS = [ 3_040, 3_015, 3_110, 3_085, 3_195, 3_240 ].freeze
+    # Flat fictional quotes for the other choices in Settings.
+    OTHER_PRICES = { "VFV" => 15_000, "XBAL" => 2_800 }.freeze
 
-    # Ten purchases ending in .50 per sweep, so each day rounds up to exactly $5.00.
+    # Ten purchases ending in .50 per sweep, so each week rounds up to exactly $5.00.
     HISTORY_PURCHASES = [
       [ "Maple Leaf Coffee", "coffee", 450 ],
       [ "Northside Grocer", "groceries", 3_650 ],
@@ -45,7 +47,7 @@ module Demo
       [ "Blue Door Bakery", "coffee", 531 ]
     ].freeze
 
-    EXPECTED_INVESTED_CENTS = SWEEP_DAYS * SWEEP_CENTS
+    EXPECTED_INVESTED_CENTS = SWEEP_WEEKS * SWEEP_CENTS
     EXPECTED_PENDING_CENTS = 465
     EXPECTED_VALUE_CENTS = 12_960
     MARKER_EXTERNAL_ID = "demo-seed:pending:1"
@@ -98,29 +100,39 @@ module Demo
         ENV["SEED_DATE"].present? ? Date.iso8601(ENV["SEED_DATE"]) : Date.current
       end
 
+      # The Sunday before the price trend starts, so every past sweep was at the flat price.
+      def last_sweep_date
+        (@anchor - TREND_CENTS.size).beginning_of_week - 1
+      end
+
       def first_sweep_date
-        @anchor - (TREND_CENTS.size + SWEEP_DAYS - 1)
+        last_sweep_date - 7 * (SWEEP_WEEKS - 1)
       end
 
       def seed_prices
-        prices = Array.new(SWEEP_DAYS, ACQUISITION_PRICE_CENTS) + TREND_CENTS
-        prices.each_with_index do |price_cents, offset|
-          point = PricePoint.find_or_initialize_by(symbol: SYMBOL, priced_on: first_sweep_date + offset)
-          point.update!(price_cents: price_cents)
+        days = ((first_sweep_date - 6)..@anchor).to_a
+        flat = Array.new(days.size - TREND_CENTS.size, ACQUISITION_PRICE_CENTS)
+        series = { SYMBOL => flat + TREND_CENTS }
+        OTHER_PRICES.each { |symbol, cents| series[symbol] = Array.new(days.size, cents) }
+
+        series.each do |symbol, prices|
+          days.zip(prices) do |day, price_cents|
+            PricePoint.find_or_initialize_by(symbol: symbol, priced_on: day).update!(price_cents: price_cents)
+          end
         end
       end
 
       def seed_history(user)
         holding_shares = BigDecimal("0")
 
-        SWEEP_DAYS.times do |day|
-          date = first_sweep_date + day
+        SWEEP_WEEKS.times do |week|
+          sunday = first_sweep_date + 7 * week
           roundups = HISTORY_PURCHASES.each_with_index.map do |purchase, index|
-            external_id = format("demo-seed:sweep:%02d:purchase:%02d", day + 1, index + 1)
-            create_purchase(user, purchase, external_id, at(date, 8 + index))
+            external_id = format("demo-seed:sweep:%02d:purchase:%02d", week + 1, index + 1)
+            create_purchase(user, purchase, external_id, at(sunday - 6 + index % 6, 8 + index))
           end
 
-          executed_at = at(date, 18)
+          executed_at = at(sunday, 23)
           shares = (BigDecimal(SWEEP_CENTS) / ACQUISITION_PRICE_CENTS).round(12, BigDecimal::ROUND_HALF_UP)
           sweep = user.portfolio.sweeps.create!(
             symbol: SYMBOL, amount_cents: SWEEP_CENTS, price_cents: ACQUISITION_PRICE_CENTS,
@@ -133,11 +145,14 @@ module Demo
         user.portfolio.holdings.create!(symbol: SYMBOL, shares: holding_shares, cost_basis_cents: EXPECTED_INVESTED_CENTS)
       end
 
-      # One per day on the five days before the seed date, so none is in the future.
+      # Spread across the anchor's week so far, so they belong to the open pool and none is in the future.
       def seed_pending(user)
+        week_start = @anchor.beginning_of_week.in_time_zone
+        span = [ Time.current, @anchor.in_time_zone.end_of_day ].min - week_start
+
         PENDING_PURCHASES.each_with_index do |purchase, index|
-          date = @anchor - (PENDING_PURCHASES.size - index)
-          create_purchase(user, purchase, "demo-seed:pending:#{index + 1}", at(date, 19))
+          time = week_start + span * (index + 1) / (PENDING_PURCHASES.size + 1)
+          create_purchase(user, purchase, "demo-seed:pending:#{index + 1}", time)
         end
       end
 
@@ -162,7 +177,7 @@ module Demo
         holding = user.portfolio.holdings.find_by!(symbol: SYMBOL)
         price = PricePoint.where(symbol: SYMBOL, priced_on: ..Date.current).order(:priced_on).last.price_cents
 
-        check("sweep count", sweeps.size, SWEEP_DAYS)
+        check("sweep count", sweeps.size, SWEEP_WEEKS)
         sweeps.each { |sweep| check("round-ups of sweep #{sweep.id}", sweep.roundups.sum(&:amount_cents), sweep.amount_cents) }
         check("total invested", sweeps.sum(&:amount_cents), EXPECTED_INVESTED_CENTS)
         check("holding cost basis", holding.cost_basis_cents, EXPECTED_INVESTED_CENTS)

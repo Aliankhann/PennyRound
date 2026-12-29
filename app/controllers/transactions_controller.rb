@@ -1,5 +1,5 @@
 class TransactionsController < ApplicationController
-  include SweepStatus
+  include WeeklyPool
 
   PER_PAGE = 25
   MAX_PAGE = 100_000
@@ -55,7 +55,7 @@ class TransactionsController < ApplicationController
     end
 
     def load_feed
-      load_sweep_status
+      load_weekly_pool
       @page = params[:page].to_i.clamp(1, MAX_PAGE)
       records = Current.user.transactions.recent.includes(:roundup, :refund)
         .offset((@page - 1) * PER_PAGE).limit(PER_PAGE + 1).to_a
@@ -65,8 +65,14 @@ class TransactionsController < ApplicationController
 
     def recorded_notice(purchase)
       roundup = purchase.roundup
-      return "Purchase added. It was a whole dollar, so there is no round-up." unless roundup
+      if roundup.nil?
+        return "Purchase added. It was a whole dollar, so there is no round-up." if (purchase.amount_cents % 100).zero?
 
-      "Purchase added with a #{helpers.money(roundup.amount_cents)} round-up."
+        return "Purchase added. You have reached this week's round-up limit."
+      end
+
+      notice = "Purchase added with a #{helpers.money(roundup.amount_cents)} round-up."
+      notice += " Trimmed to fit your weekly limit." if roundup.amount_cents < roundup.base_amount_cents * roundup.multiplier
+      notice
     end
 end

@@ -24,10 +24,10 @@ RSpec.describe Roundup do
   end
 
   {
-    { base_amount_cents: 0, amount_cents: 0 } => "roundups_base_range",
+    { base_amount_cents: 0, amount_cents: 0 } => "roundups_amount_within_product",
     { base_amount_cents: 100, amount_cents: 100 } => "roundups_base_range",
     { multiplier: 4, amount_cents: 260 } => "roundups_multiplier_allowed",
-    { amount_cents: 66 } => "roundups_amount_product",
+    { amount_cents: 66 } => "roundups_amount_within_product",
     { status: "refunded" } => "roundups_status_allowed",
     { status: "invested" } => "roundups_sweep_iff_invested"
   }.each do |attrs, constraint|
@@ -35,6 +35,11 @@ RSpec.describe Roundup do
       expect(build(:roundup, **attrs)).not_to be_valid
       expect { force(**attrs) }.to raise_error(ActiveRecord::StatementInvalid, /#{constraint}/)
     end
+  end
+
+  it "accepts an amount trimmed by the weekly cap" do
+    expect { force(amount_cents: 20) }.not_to raise_error
+    expect(roundup.reload).to be_valid
   end
 
   %w[pending cancelled].each do |status|

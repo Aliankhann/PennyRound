@@ -5,8 +5,7 @@
   <%= link_to "Add simulated purchase", new_transaction_path, class: "btn" %>
 </div>
 
-<%= render layout: "shared/live", locals: { id: "dashboard_live", url: root_path } do %>
-  <div class="mt-5 space-y-5">
+<div class="mt-5 space-y-5">
     <section class="card" aria-label="Portfolio summary">
       <p class="stat-label">Portfolio value</p>
       <p class="font-display text-5xl tabular-nums" id="portfolio_value"><%= money_or_dash(@valuation.market_value_cents) %></p>
@@ -24,15 +23,15 @@
 
     <section class="card" aria-labelledby="chart_heading">
       <div class="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 id="chart_heading">Portfolio value, last 30 days</h2>
+        <h2 id="chart_heading">Portfolio value, last 6 months</h2>
         <p class="text-sm text-muted">Simulated price data</p>
       </div>
       <% if @valuation.total_invested_cents.zero? %>
-        <p class="mt-3 text-muted">Your chart appears after the first sweep.</p>
+        <p class="mt-3 text-muted">Your chart appears after the first weekly investment.</p>
       <% elsif @history.empty? %>
         <p class="mt-3 text-muted">No price history to chart yet.</p>
       <% else %>
-        <div class="mt-3 h-64 w-full" role="img" aria-label="Line chart of portfolio value and amount invested over the last 30 days"
+        <div class="mt-3 h-64 w-full" role="img" aria-label="Line chart of portfolio value and amount invested over the last 6 months"
              data-controller="chart" data-chart-series-value="<%= history_series(@history).to_json %>"
              data-chart-colors-value="<%= ApplicationHelper::CHART_COLORS.to_json %>">Loading chart…</div>
         <p class="mt-2 text-sm text-muted">Jumps include new contributions, so this is not an investment return.</p>
@@ -52,5 +51,4 @@
         </ul>
       <% end %>
     </section>
-  </div>
-<% end %>
+</div>

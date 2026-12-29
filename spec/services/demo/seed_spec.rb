@@ -42,13 +42,21 @@ RSpec.describe Demo::Seed do
     expect(user.portfolio.sweeps.sum(:shares)).to eq(user.portfolio.holdings.sole.shares)
   end
 
-  it "writes 30 daily prices: flat while buying, then six points ending at the current price" do
-    seed
+  it "writes daily prices: flat while buying, then six points ending at the current price" do
+    user = seed.user
     prices = PricePoint.where(symbol: "XEQT").order(:priced_on).pluck(:priced_on, :price_cents)
 
-    expect(prices.map(&:first)).to eq(((anchor - 29)..anchor).to_a)
-    expect(prices.map(&:last).first(24)).to all(eq(3_000))
+    expect(prices.map(&:first)).to eq((prices.first.first..anchor).to_a)
+    expect(prices.map(&:last)[0...-6]).to all(eq(3_000))
     expect(prices.map(&:last).last(6)).to eq(described_class::TREND_CENTS)
+    expect(user.portfolio.sweeps.maximum(:executed_at).to_date).to be <= anchor - 6
+    expect(PricePoint.where(symbol: %w[VFV XBAL]).distinct.count(:symbol)).to eq(2)
+  end
+
+  it "puts the pending purchases in the open week" do
+    user = seed.user
+
+    expect(user.round_up_cents_this_week).to eq(465)
   end
 
   it "uses fixed external ids and no future timestamps" do
@@ -96,7 +104,7 @@ RSpec.describe Demo::Seed do
 
     expect(result.status).to eq(:skipped)
     expect(User.count).to eq(0)
-    expect(PricePoint.count).to eq(30)
+    expect(PricePoint.group(:symbol).count.keys).to contain_exactly("XEQT", "VFV", "XBAL")
     expect { seed(password: nil) }.not_to change { PricePoint.count }
   end
 

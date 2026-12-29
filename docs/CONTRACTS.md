@@ -8,8 +8,8 @@ Every mutation of financial state (record, refund, sweep, settings update) runs 
 - `Roundups::Calculator.call(amount_cents:, multiplier: 1) -> Integer`
 - `Transactions::Record.call(user:, merchant:, amount:, category:, external_id:) -> Transaction`
   `amount` is the raw decimal String from the form. Raises `Transactions::ValidationError` (`#errors`),
-  `Transactions::IdempotencyConflict`. Enqueues `ProcessSweepJob.perform_later(user.id)` after commit
-  when pending >= threshold. Server sets occurred_at.
+  `Transactions::IdempotencyConflict`. Trims the round-up to the weekly cap. Enqueues nothing.
+  Server sets occurred_at.
 - `Transactions::Refund.call(user:, transaction_id:, external_id:) -> Transactions::Refund::Result`
   with `#transaction` (the refund) and `#already_invested?`. Raises `ActiveRecord::RecordNotFound`
   (not this user's), `Transactions::NotRefundable`, `Transactions::IdempotencyConflict`.
@@ -17,12 +17,13 @@ Every mutation of financial state (record, refund, sweep, settings update) runs 
 ## Investing
 - `Market::MockPriceFeed.new.current_price_cents(symbol, as_of: Date.current) -> Integer`;
   raises `Market::MissingPriceError`.
-- `Sweeps::Process.call(user:, price_feed: Market::MockPriceFeed.new) -> Sweep | nil`
+- `Sweeps::Process.call(user:, price_feed: Market::MockPriceFeed.new, include_current_week: false) -> Sweep | nil`
+  Invests pending round-ups from finished weeks into `user.etf_symbol`.
+- `Market::MockPriceFeed#price_series(symbol, to:) -> [[Date, cents]]`
 - `Portfolios::Valuation.call(portfolio, price_feed: Market::MockPriceFeed.new, as_of: Date.current)`
-  returns a value object: `total_invested_cents` (Integer, from sweeps), `shares` (BigDecimal),
-  `cost_basis_cents` (Integer), `price_cents` (Integer|nil), `market_value_cents` (Integer|nil),
-  `gain_cents` (Integer|nil), `return_percent` (BigDecimal|nil), `average_cost_cents` (BigDecimal|nil).
-  With no shares: value and gain 0, return and average nil. price nil only if no price data.
+  returns `total_invested_cents`, `cost_basis_cents`, `market_value_cents` (nil if any price is
+  missing), `gain_cents`, `return_percent`, and `positions` (one per ETF held: `symbol`, `shares`,
+  `cost_basis_cents`, `price_cents`, `market_value_cents`, `average_cost_cents`).
 - `Portfolios::History.call(portfolio, from:, to:, price_feed: ...)` returns an Array of
   value objects with `date`, `value_cents`, `contributed_cents` (dates with no price are skipped).
 

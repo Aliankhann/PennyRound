@@ -24,18 +24,24 @@ each choice below. Don't claim to have hand-written what you didn't.
 | 10 | App time zone is Eastern | Agent | The spec schedules in Eastern time; price dates use `Date.current` | No per-user time zones |
 | 11 | Removed password reset, Kamal, Active Storage, jbuilder | Agent | No mail delivery, deploying to Render, unused | Users cannot reset a password |
 | 12 | Amounts accepted only as a plain decimal string (max two places), parsed with BigDecimal | Agent | Rejects `1e5`, `NaN`, signs, commas and Floats before they become money | `$1,000` with a comma is rejected |
-| 13 | A replayed request (same `external_id`) returns the original and re-enqueues the sweep | Agent | Retries are safe and recover a lost enqueue | Some duplicate, harmless jobs |
-| 14 | Reconciler runs every 5 minutes and does not de-duplicate | Agent | The sweep re-checks under the lock, so duplicates do nothing | Extra queue traffic |
-| 15 | Valuation reads the holding; history is rebuilt from sweeps | Agent | Current value is cheap; each past date only sees what existed then | History does one price query per day (about 30 for the chart) |
+| 13 | A replayed request (same `external_id`) returns the original | Agent | Retries are safe | Nothing |
+| 14 | Weekly close job runs hourly, not once on Monday | Agent | A missed run is picked up by the next; the sweep re-checks under the lock | Most runs find nothing |
+| 15 | Valuation reads holdings; history is rebuilt from sweeps, loading each ETF's prices once | Agent | Each past date only sees what existed then | All price rows are loaded into memory |
 | 16 | Deploy on Render: one web service + one Postgres, Solid Queue inside Puma | Spec + Agent | Cheapest setup that still runs jobs | Web and jobs share one process and fail together |
 | 17 | Solid Queue in `async` (threaded) mode in production | Agent | Measured about 115-130 MB vs about 240-250 MB PSS forked; the free instance has 512 MB | Less isolation than the recommended fork mode |
 | 18 | Migrations and seeding run in the build script | Agent | Render free has no pre-deploy command or shell | A build can change the database before the new code is live |
 | 19 | Demo seed writes models directly in one transaction, then reconciles | Spec + Agent | Past timestamps and no background jobs racing history; rerun changes nothing | Seed does not exercise the services |
 | 20 | Removed the Dockerfile and Thruster | Agent | Render's Ruby runtime uses neither | Regenerate if moving to Fly.io |
-| 21 | Poll every 2s (max 30 tries) only while a sweep is due; no Turbo Streams | Spec + Agent | Simple, stops by itself, shows "taking longer than usual" if the worker is down | Up to 2s delay; the spec mentioned Turbo Streams |
+| 21 | Removed live polling | Agent | With a weekly close, nothing changes seconds after a purchase; the demo button invests in the request | No live update if the background job runs while you watch |
 | 22 | Strict Content Security Policy; charts drawn from a Stimulus controller | Agent | Chartkick's view helper emits inline script and styles that the policy blocks | A little custom JavaScript |
 | 23 | CSP nonce kept per session rather than per request | Agent | Turbo keeps the first page's policy across visits | Weaker than a fresh nonce each request |
 | 24 | Signup says when an email is already taken | Agent | No email delivery to do it privately | Reveals that an account exists |
+| 25 | Weekly pool (Mon to Sun, Eastern) replaces the $5 threshold | You | Matches how you want to save | The spec's $5 rule and its interview story about enqueue-after-purchase |
+| 26 | Weekly cap the user sets ($1 to $100, default $20); the round-up that crosses it is trimmed | You (trimming: Agent) | Spending can't exceed the plan | The database can no longer require amount = base x multiplier, only <= |
+| 27 | A refunded, not yet invested round-up gives cap room back | Agent | It was never saved | Cap depends on refunds |
+| 28 | User picks the ETF (XEQT, VFV, XBAL), applied at close time | You (timing: Agent) | Simple: one choice for the whole pool | Changing it on Sunday moves the whole week |
+| 29 | The demo buys automatically at a mock price; "Close week now" button | You + Agent | A reviewer can't wait until Sunday | A real version needs a partner to debit and trade |
+| 30 | Real product only with a financial institution partner; we never hold money | You | We can't legitimately hold funds or place trades | See `docs/ROADMAP.md` |
 
 ## Issues we actually hit
 
@@ -67,22 +73,30 @@ each choice below. Don't claim to have hand-written what you didn't.
 ## Interview answers (grounded in this repo; rewrite them in your own words)
 
 **What was the hardest part?**
-Making the sweep safe when it runs twice or at the same time as a refund, and then proving it.
+Making money rules hold under concurrency (double sweep, refund during sweep, two purchases at
+the cap), and then proving it.
 The code is one `user.with_lock`; the hard part was a test that actually fails without it
-(issues 3 and 4). `spec/concurrency/sweep_locking_spec.rb`: with the lock removed, all 3 fail.
+(issues 3 and 4). `spec/concurrency/sweep_locking_spec.rb`: removing the sweep's lock fails 3 tests; removing the
+purchase lock lets two purchases exceed the weekly cap.
 
 **How do you know money is never double-invested?**
 Job delivery is at-least-once, so the operation is idempotent: it takes the user's row lock,
 re-reads pending round-ups, and marks them invested in the same database transaction as the sweep.
 A second run finds nothing pending.
 
-**What if the app crashes after saving a purchase but before enqueueing the job?**
-`ReconcileSweepsJob` finds users at or over the threshold every 5 minutes and enqueues them again.
+**What if the weekly job fails or the server is down on Monday?**
+Purchases no longer enqueue anything. `WeeklyCloseJob` runs hourly and finds anyone with round-ups
+from a finished week, so a missed or failed run is picked up by the next one.
 
 **What would you change with more time?**
 Real double-entry ledger with audit history, partial refunds, bulk price lookup for the chart,
-a separate worker service, password reset, one price query for the chart instead of 30.
+a separate worker service, password reset, a partner integration (`docs/ROADMAP.md`).
 
 **Why are the demo's shares 4.000000000008 and not 4?**
 Each $5 sweep at $30 buys 0.1666... shares, rounded half-up at 12 places; 24 of those add a tiny
 surplus. The value still rounds to exactly $129.60. It is the rounding policy, visible.
+
+**How would you make this real?**
+Partner with an institution that holds the money and places trades. PennyRound only records what
+round-ups are owed, then asks for one debit a week. The sweep becomes a multi-step process with
+failure states. See `docs/ROADMAP.md`.

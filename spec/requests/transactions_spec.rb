@@ -121,9 +121,8 @@ RSpec.describe "Transactions", type: :request do
 
     it "discloses that an invested round-up stays invested" do
       create(:investing_price_point)
-      user.update!(sweep_threshold_cents: 500)
       8.times { |i| Transactions::Record.call(user: user, merchant: "A", amount: "1.30", category: "other", external_id: "a#{i}") }
-      Sweeps::Process.call(user: user)
+      Sweeps::Process.call(user: user, include_current_week: true)
 
       post refund_transaction_path(purchase), params: { external_id: "r1" }
 

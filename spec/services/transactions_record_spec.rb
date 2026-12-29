@@ -107,55 +107,32 @@ RSpec.describe Transactions::Record do
     expect(ProcessSweepJob).not_to have_been_enqueued
   end
 
-  describe "sweep enqueueing" do
-    it "does not enqueue at 499 cents pending" do
-      record(amount: "0.01", external_id: "a") # 99
-      user.update!(roundup_multiplier: 2)
-      record(amount: "0.01", external_id: "b") # 198
-      record(amount: "0.01", external_id: "c") # 198
-      record(amount: "0.98", external_id: "d") # 4
+  describe "weekly cap" do
+    before { user.update!(weekly_cap_cents: 100) }
 
-      expect(user.roundups.pending.sum(:amount_cents)).to eq(499)
-      expect(ProcessSweepJob).not_to have_been_enqueued
+    def add(id, amount = "2.60") = record(amount: amount, external_id: id)
+
+    it "trims the round-up that crosses the limit, then collects nothing" do
+      expect([ add("a"), add("b"), add("c"), add("d") ].map { |t| t.roundup&.amount_cents }).to eq([ 40, 40, 20, nil ])
+      expect(user.round_up_cents_this_week).to eq(100)
     end
 
-    it "enqueues once pending reaches exactly 500 cents" do
-      user.update!(roundup_multiplier: 2)
-      record(amount: "0.01", external_id: "a") # 198
-      record(amount: "0.01", external_id: "b") # 198
-      expect(ProcessSweepJob).not_to have_been_enqueued
-
-      expect { record(amount: "0.48", external_id: "c") } # 104
-        .to have_enqueued_job(ProcessSweepJob).with(user.id).exactly(:once)
+    it "starts again the next week" do
+      travel_to(Time.zone.local(2026, 3, 8, 12)) { 3.times { |i| add("w1-#{i}") } }
+      travel_to(Time.zone.local(2026, 3, 9, 12)) { expect(add("w2").roundup.amount_cents).to eq(40) }
     end
 
-    it "waits for an enclosing transaction to commit" do
-      user.update!(roundup_multiplier: 3)
-      record(amount: "0.01", external_id: "a")
+    it "gives the room back when a pending purchase is refunded" do
+      first = add("a")
+      add("b")
+      add("c")
+      Transactions::Refund.call(user: user, transaction_id: first.id, external_id: "r")
 
-      ActiveRecord::Base.transaction do
-        record(amount: "0.01", external_id: "b")
-        expect(ProcessSweepJob).not_to have_been_enqueued
-      end
-
-      expect(ProcessSweepJob).to have_been_enqueued.with(user.id)
+      expect(add("d").roundup.amount_cents).to eq(40)
     end
 
-    it "re-enqueues on a replay while still eligible" do
-      user.update!(roundup_multiplier: 3)
-      record(amount: "0.01", external_id: "a")
-      record(amount: "0.01", external_id: "b")
-
-      expect { record(amount: "0.01", external_id: "b") }.to have_enqueued_job(ProcessSweepJob).with(user.id)
-    end
-
-    it "ignores other users' pending round-ups" do
-      other = create(:user, roundup_multiplier: 3)
-      record(user: other, amount: "0.01", external_id: "a")
-
-      record(amount: "0.01")
-
-      expect(ProcessSweepJob).not_to have_been_enqueued
+    it "enqueues no job: investing happens when the week closes" do
+      expect { add("a") }.not_to have_enqueued_job
     end
   end
 end

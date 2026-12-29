@@ -1,5 +1,6 @@
 class Sweep < ApplicationRecord
-  SYMBOL = "XEQT"
+  # Fictional quotes only; the names are labels for the simulation.
+  ETFS = { "XEQT" => "All equity", "VFV" => "S&P 500", "XBAL" => "Balanced" }.freeze
 
   belongs_to :portfolio
   has_many :roundups, dependent: :restrict_with_exception
