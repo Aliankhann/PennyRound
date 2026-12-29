@@ -5,16 +5,29 @@ and tested on Linux.
 
 ## One-time setup
 
-    brew install rbenv ruby-build postgresql@16
+You need [Homebrew](https://brew.sh). Paste these a block at a time in Terminal.
+
+    brew install rbenv ruby-build libyaml postgresql@16
     brew services start postgresql@16
+    echo 'export PATH="$(brew --prefix postgresql@16)/bin:$PATH"' >> ~/.zshrc
+    echo 'eval "$(rbenv init - zsh)"' >> ~/.zshrc
+
+Close Terminal, open a new window, then:
+
     git clone https://github.com/Aliankhann/PennyRound.git
     cd PennyRound
     git checkout ak/nice-galileo-0w2vne
-    rbenv install            # reads .ruby-version
+    rbenv install            # reads .ruby-version; takes several minutes
+    ruby -v                  # must say 3.4.13, not the old Ruby that ships with macOS
     gem install bundler && bundle install
     bin/rails db:prepare db:seed
 
-If `rbenv` is new to you, run `rbenv init`, follow what it prints, and open a new terminal.
+## If something fails
+
+- `ruby -v` shows 2.6: the `rbenv init` line did not load. Open a new Terminal window.
+- `rbenv install` says the version is unknown: `brew upgrade ruby-build`.
+- Cannot connect to the database: `brew services restart postgresql@16`.
+- The worker crashes mentioning `fork` or a segmentation fault: run `PGGSSENCMODE=disable bin/dev`.
 
 ## Every time
 
