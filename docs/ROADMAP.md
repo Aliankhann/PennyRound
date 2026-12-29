@@ -29,13 +29,24 @@ Then purchases, the chequing account and the brokerage account are all in one pl
 
 ### How a week works
 
-1. A card purchase event arrives. We record the round-up, counted against the cap. **No money moves.**
-   The "pool" is only a number we owe the customer's plan.
-2. On Monday we ask the partner for **one** debit of last week's total from chequing.
-3. When the debit settles, the partner places a fractional ETF order.
+1. A card purchase event arrives. We work out the round-up, counted against the weekly cap.
+2. The partner moves that amount straight into the customer's TFSA as cash. Many tiny moves are
+   felt less than one large weekly withdrawal, which is the point of the product.
+3. At the end of the week the partner uses that cash to buy the customer's chosen ETF.
 4. When the order fills, we record the real price and shares.
 
-So PennyRound never holds money, and never needs to.
+The partner holds the money the whole time; PennyRound never does.
+
+This needs the card, the TFSA and the brokerage at the **same** institution, so that each tiny move
+is an internal transfer. With outside banks, a debit per purchase would likely cost more than it
+moves, and a single weekly debit would be the fallback.
+
+Things to settle with the partner: money moved into a TFSA counts toward contribution room; what
+happens to a round-up if the purchase is refunded after the money has moved; and fees per transfer.
+
+Wealthsimple offered card round-ups until April 2025
+([their notice](https://help.wealthsimple.com/hc/en-ca/articles/12149554650139-Roundup-for-your-chequing-account-feature-discontinued)).
+We are not affiliated with them; they are used as an example of a partner that has these pieces.
 
 ### What changes in the code
 

@@ -9,7 +9,15 @@ PennyRound is not affiliated with any financial company and is not financial adv
 
 - **CI:** [GitHub Actions](https://github.com/Aliankhann/PennyRound/actions)
 
-![Silent walkthrough: round up a purchase, invest the weekly pool, set a limit, and estimate what $20 a week could become](docs/demo.gif)
+### Watch (with sound)
+
+**How the app works** (85 seconds)
+
+[![Play the walkthrough video](docs/walkthrough.png)](docs/walkthrough.mp4)
+
+**Where it could go** (a concept, not affiliated with Wealthsimple, 78 seconds)
+
+[![Play the concept video](docs/concept.png)](docs/concept.mp4)
 
 ## Features
 
