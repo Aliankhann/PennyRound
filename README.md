@@ -11,11 +11,11 @@ PennyRound is not affiliated with any financial company and is not financial adv
 
 ### Watch (with sound)
 
-**How the app works** (85 seconds)
+**How the app works** (62 seconds)
 
 [![Play the walkthrough video](docs/walkthrough.png)](docs/walkthrough.mp4)
 
-**Where it could go** (a concept, not affiliated with Wealthsimple, 78 seconds)
+**Where it could go** (a concept, not affiliated with Wealthsimple, 56 seconds)
 
 [![Play the concept video](docs/concept.png)](docs/concept.mp4)
 
